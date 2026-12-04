@@ -24,7 +24,7 @@ jobs:
         run: |
           unzip -q KernelSU-Next-3.4.2.zip -d source
 
-      - name: Check source structure and restore uapi/ksu.h
+      - name: Check source structure and restore uapi headers
         run: |
           echo "=== Gradle files ==="
           find source -name gradlew -type f
@@ -33,7 +33,7 @@ jobs:
           find source -type f -name "ksu.h"
 
           echo "=== UAPI directories and files ==="
-          find source -name "uapi"
+          find source -path "*uapi*"
 
           CPP_DIR=$(find source -type d -path "*/manager/app/src/main/cpp" | head -1)
           if [ -z "$CPP_DIR" ]; then
@@ -51,18 +51,26 @@ jobs:
 
           mkdir -p "$CPP_DIR/uapi"
 
-          EXISTING_UAPI=$(find source -type f -path "*/uapi/ksu.h" | head -1)
-          if [ -n "$EXISTING_UAPI" ]; then
-            echo "Copying existing UAPI header from: $EXISTING_UAPI"
-            cp "$EXISTING_UAPI" "$CPP_DIR/uapi/ksu.h"
-          else
-            echo "uapi/ksu.h not found in archive, downloading from KernelSU-Next..."
+          EXISTING_UAPI_DIR=$(find source -type d -name "uapi" -not -path "$CPP_DIR/uapi" | head -1)
+          if [ -n "$EXISTING_UAPI_DIR" ]; then
+            echo "Copying all UAPI headers from: $EXISTING_UAPI_DIR"
+            cp -r "$EXISTING_UAPI_DIR"/. "$CPP_DIR/uapi/"
+          fi
+
+          if [ ! -f "$CPP_DIR/uapi/ksu.h" ]; then
+            echo "Downloading uapi/ksu.h..."
             curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/v3.4.2/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h" || \
             curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h"
           fi
 
-          echo "=== Verified $CPP_DIR/uapi/ksu.h ==="
-          head -n 20 "$CPP_DIR/uapi/ksu.h"
+          if [ ! -f "$CPP_DIR/uapi/supercall.h" ]; then
+            echo "Downloading uapi/supercall.h..."
+            curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/v3.4.2/kernel/include/uapi/supercall.h" -o "$CPP_DIR/uapi/supercall.h" || \
+            curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/include/uapi/supercall.h" -o "$CPP_DIR/uapi/supercall.h" || true
+          fi
+
+          echo "=== Copied UAPI files ==="
+          ls -la "$CPP_DIR/uapi"
 
       - name: Build APK
         run: |
