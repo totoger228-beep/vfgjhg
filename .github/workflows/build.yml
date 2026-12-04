@@ -1,0 +1,38 @@
+
+name: Build N1xely Winter APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract source
+        run: |
+          unzip KernelSU_Next_N1xely_Winter_Source_v4.zip -d source
+
+      - name: Build APK
+        run: |
+          cd source/KernelSU-Next-3.4.2/manager
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: N1xely-Winter-debug
+          path: source/KernelSU-Next-3.4.2/manager/app/build/outputs/apk/debug/*.apk
