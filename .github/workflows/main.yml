@@ -27,20 +27,30 @@ jobs:
 
       - name: Check source structure
         run: |
-          echo "ZIP contents:"
-          find source -maxdepth 4 -type d | head -80
-          echo "Gradle files:"
-          find source -name gradlew -o -name settings.gradle.kts
+          echo "=== Gradle files ==="
+          find source -name gradlew -type f
+
+          echo "=== All ksu.h files ==="
+          find source -type f -name "ksu.h"
+
+          echo "=== UAPI directories ==="
+          find source -type d -name "uapi"
+
+          echo "=== C++ source directory ==="
+          find source -type d -path "*/manager/app/src/main/cpp"
 
       - name: Build APK
         run: |
           GRADLEW=$(find source -name gradlew -type f | head -1)
+
           if [ -z "$GRADLEW" ]; then
             echo "ERROR: gradlew not found"
             exit 1
           fi
+
           MANAGER_DIR=$(dirname "$GRADLEW")
           cd "$MANAGER_DIR"
+
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon
 
