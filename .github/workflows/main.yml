@@ -1,4 +1,3 @@
-
 name: Build N1xely Winter APK
 
 on:
@@ -25,7 +24,7 @@ jobs:
         run: |
           unzip -q KernelSU-Next-3.4.2.zip -d source
 
-      - name: Check source structure
+      - name: Check source structure and restore uapi/ksu.h
         run: |
           echo "=== Gradle files ==="
           find source -name gradlew -type f
@@ -36,8 +35,31 @@ jobs:
           echo "=== UAPI directories ==="
           find source -type d -name "uapi"
 
-          echo "=== C++ source directory ==="
-          find source -type d -path "*/manager/app/src/main/cpp"
+          CPP_DIR=$(find source -type d -path "*/manager/app/src/main/cpp" | head -1)
+          if [ -z "$CPP_DIR" ]; then
+            echo "ERROR: C++ source directory not found"
+            exit 1
+          fi
+
+          echo "=== C++ directory: $CPP_DIR ==="
+          ls -la "$CPP_DIR"
+
+          if [ ! -f "$CPP_DIR/uapi/ksu.h" ]; then
+            mkdir -p "$CPP_DIR/uapi"
+            EXISTING_UAPI=$(find source -type f -path "*/uapi/ksu.h" | head -1)
+
+            if [ -n "$EXISTING_UAPI" ]; then
+              echo "Copying existing UAPI header from: $EXISTING_UAPI"
+              cp "$EXISTING_UAPI" "$CPP_DIR/uapi/ksu.h"
+            else
+              echo "uapi/ksu.h not found in archive, downloading from KernelSU-Next..."
+              curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/v3.4.2/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h" || \
+              curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h"
+            fi
+          fi
+
+          echo "=== Verified $CPP_DIR/uapi/ksu.h ==="
+          head -n 20 "$CPP_DIR/uapi/ksu.h"
 
       - name: Build APK
         run: |
