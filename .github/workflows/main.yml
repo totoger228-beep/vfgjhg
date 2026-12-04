@@ -26,26 +26,13 @@ jobs:
 
       - name: Check source structure and restore uapi headers
         run: |
-          echo "=== Gradle files ==="
-          find source -name gradlew -type f
-
-          echo "=== All ksu.h files ==="
-          find source -type f -name "ksu.h"
-
-          echo "=== UAPI directories and files ==="
-          find source -path "*uapi*"
-
           CPP_DIR=$(find source -type d -path "*/manager/app/src/main/cpp" | head -1)
           if [ -z "$CPP_DIR" ]; then
             echo "ERROR: C++ source directory not found"
             exit 1
           fi
 
-          echo "=== C++ directory: $CPP_DIR ==="
-          ls -la "$CPP_DIR"
-
           if [ -f "$CPP_DIR/uapi" ] || [ -L "$CPP_DIR/uapi" ]; then
-            echo "Removing non-directory uapi entry at $CPP_DIR/uapi"
             rm -f "$CPP_DIR/uapi"
           fi
 
@@ -53,29 +40,22 @@ jobs:
 
           EXISTING_UAPI_DIR=$(find source -type d -name "uapi" -not -path "$CPP_DIR/uapi" | head -1)
           if [ -n "$EXISTING_UAPI_DIR" ]; then
-            echo "Copying all UAPI headers from: $EXISTING_UAPI_DIR"
             cp -r "$EXISTING_UAPI_DIR"/. "$CPP_DIR/uapi/"
           fi
 
           if [ ! -f "$CPP_DIR/uapi/ksu.h" ]; then
-            echo "Downloading uapi/ksu.h..."
             curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/v3.4.2/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h" || \
             curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h"
           fi
 
           if [ ! -f "$CPP_DIR/uapi/supercall.h" ]; then
-            echo "Downloading uapi/supercall.h..."
             curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/v3.4.2/kernel/include/uapi/supercall.h" -o "$CPP_DIR/uapi/supercall.h" || \
             curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/include/uapi/supercall.h" -o "$CPP_DIR/uapi/supercall.h" || true
           fi
 
-          echo "=== Copied UAPI files ==="
-          ls -la "$CPP_DIR/uapi"
-
       - name: Build APK
         run: |
           GRADLEW=$(find source -name gradlew -type f | head -1)
-
           if [ -z "$GRADLEW" ]; then
             echo "ERROR: gradlew not found"
             exit 1
@@ -84,8 +64,36 @@ jobs:
           MANAGER_DIR=$(dirname "$GRADLEW")
           cd "$MANAGER_DIR"
 
+          # Инициализируем git-тег v3.4.2
+          git init -q
+          git config user.email "builder@local"
+          git config user.name "builder"
+          git add .
+          git commit -q -m "v3.4.2"
+          git tag -f v3.4.2
+
+          # Подставляем точные versionName = "v3.4.2" и versionCode = 33355
+          for FILE in build.gradle.kts app/build.gradle.kts; do
+            if [ -f "$FILE" ]; then
+              sed -i -E 's/versionName\s*=\s*.*/versionName = "v3.4.2"/' "$FILE"
+              sed -i -E 's/versionCode\s*=\s*.*/versionCode = 33355/' "$FILE"
+              sed -i -E 's/val managerVersionName\s*=.*/val managerVersionName = "v3.4.2"/' "$FILE"
+              sed -i -E 's/val managerVersionCode\s*=.*/val managerVersionCode = 33355/' "$FILE"
+            fi
+          done
+
+          echo "=== Patched Gradle version lines ==="
+          grep -rnE "(versionName|versionCode|managerVersionName|managerVersionCode)" build.gradle.kts app/build.gradle.kts || true
+
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon
+
+          APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -1)
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          if [ -n "$APK_FILE" ] && [ -n "$AAPT2" ]; then
+            echo "=== APK Badging ==="
+            "$AAPT2" dump badging "$APK_FILE" | head -n 5
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
