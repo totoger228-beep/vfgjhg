@@ -23,7 +23,7 @@ jobs:
 
       - name: Extract source
         run: |
-          unzip KernelSU_Next_N1xely_Winter_Source_v4.zip -d source
+          unzip KernelSU-Next-3.4.2.zip -d source
 
       - name: Build APK
         run: |
