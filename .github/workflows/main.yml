@@ -32,8 +32,8 @@ jobs:
           echo "=== All ksu.h files ==="
           find source -type f -name "ksu.h"
 
-          echo "=== UAPI directories ==="
-          find source -type d -name "uapi"
+          echo "=== UAPI directories and files ==="
+          find source -name "uapi"
 
           CPP_DIR=$(find source -type d -path "*/manager/app/src/main/cpp" | head -1)
           if [ -z "$CPP_DIR" ]; then
@@ -44,18 +44,21 @@ jobs:
           echo "=== C++ directory: $CPP_DIR ==="
           ls -la "$CPP_DIR"
 
-          if [ ! -f "$CPP_DIR/uapi/ksu.h" ]; then
-            mkdir -p "$CPP_DIR/uapi"
-            EXISTING_UAPI=$(find source -type f -path "*/uapi/ksu.h" | head -1)
+          if [ -f "$CPP_DIR/uapi" ] || [ -L "$CPP_DIR/uapi" ]; then
+            echo "Removing non-directory uapi entry at $CPP_DIR/uapi"
+            rm -f "$CPP_DIR/uapi"
+          fi
 
-            if [ -n "$EXISTING_UAPI" ]; then
-              echo "Copying existing UAPI header from: $EXISTING_UAPI"
-              cp "$EXISTING_UAPI" "$CPP_DIR/uapi/ksu.h"
-            else
-              echo "uapi/ksu.h not found in archive, downloading from KernelSU-Next..."
-              curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/v3.4.2/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h" || \
-              curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h"
-            fi
+          mkdir -p "$CPP_DIR/uapi"
+
+          EXISTING_UAPI=$(find source -type f -path "*/uapi/ksu.h" | head -1)
+          if [ -n "$EXISTING_UAPI" ]; then
+            echo "Copying existing UAPI header from: $EXISTING_UAPI"
+            cp "$EXISTING_UAPI" "$CPP_DIR/uapi/ksu.h"
+          else
+            echo "uapi/ksu.h not found in archive, downloading from KernelSU-Next..."
+            curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/v3.4.2/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h" || \
+            curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/include/uapi/ksu.h" -o "$CPP_DIR/uapi/ksu.h"
           fi
 
           echo "=== Verified $CPP_DIR/uapi/ksu.h ==="
